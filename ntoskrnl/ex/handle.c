@@ -673,7 +673,7 @@ ExpMoveFreeHandles(IN PHANDLE_TABLE HandleTable)
             /* We're done, exit */
             return LastFree;
         }
-
+__debugbreak();
         /* Someone else already installed a free list.
            First follow the list to the last entry, so we can link
            it up to the existing list in FirstFree. */
