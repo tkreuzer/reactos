@@ -59,6 +59,7 @@ KiInitMachineDependent(VOID)
     {
         /* FIXME: Support this */
         DPRINT("Global Page support detected but not yet taken advantage of!\n");
+        //KeIpiGenericCall(Ki386EnableGlobalPage, (ULONG_PTR)&CpuCount);
     }
 
     /* Check if we have MTRR */
