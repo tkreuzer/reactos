@@ -729,11 +729,19 @@ NTSTATUS DispTdiQueryInformation(
           case TDI_CONNECTION_FILE:
             Endpoint =
 				(PCONNECTION_ENDPOINT)TranContext->Handle.ConnectionContext;
-            if (Endpoint == NULL || Endpoint->AddressFile == NULL)
+            if (Endpoint == NULL)
             {
-                TI_DbgPrint(MIN_TRACE, ("FIXME: No connection endpoint file object.\n"));
-                ASSERT(Endpoint != NULL && Endpoint->AddressFile != NULL);
+                TI_DbgPrint(MIN_TRACE, ("No connection endpoint file object.\n"));
+                ASSERT(Endpoint != NULL);
                 return STATUS_INVALID_PARAMETER;
+            }
+
+            LockObject(Endpoint);
+            if (Endpoint->AddressFile == NULL)
+            {
+                UnlockObject(Endpoint);
+                TI_DbgPrint(MID_TRACE, ("No associated address file.\n"));
+                return STATUS_ADDRESS_NOT_ASSOCIATED;
             }
 
             Address->TAAddressCount = 1;
@@ -744,6 +752,7 @@ NTSTATUS DispTdiQueryInformation(
 			RtlZeroMemory(
 				&Address->Address[0].Address[0].sin_zero,
 				sizeof(Address->Address[0].Address[0].sin_zero));
+            UnlockObject(Endpoint);
             return STATUS_SUCCESS;
 
           default:
