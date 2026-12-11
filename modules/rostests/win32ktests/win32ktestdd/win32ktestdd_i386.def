@@ -1,0 +1,2 @@
+EXPORTS
+    DrvEnableDriver=_DrvEnableDriver@12
