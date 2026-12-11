@@ -1,0 +1,5 @@
+add_executable(win32ktest win32ktest.c)
+set_module_type(win32ktest win32cui)
+add_importlibs(win32ktest setupapi cfgmgr32 gdi32 user32 advapi32 msvcrt kernel32)
+add_dependencies(win32ktest psdk)
+add_rostests_file(TARGET win32ktest)
