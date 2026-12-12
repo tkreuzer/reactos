@@ -23,7 +23,7 @@ static NTSTATUS SatisfyAccept(PAFD_DEVICE_EXTENSION DeviceExt,
     UNREFERENCED_PARAMETER(DeviceExt);
 
     if (!SocketAcquireStateLock(FCB))
-        return LostSocket( Irp );
+        return SuperAccept ? STATUS_FILE_CLOSED : LostSocket(Irp);
 
     /* Transfer the connection to the new socket, launch the opening read */
     AFD_DbgPrint(MID_TRACE,("Completing a real accept (FCB %p)\n", FCB));
@@ -102,12 +102,17 @@ static NTSTATUS SatisfySuperAccept(PAFD_FCB FCB, PIRP Irp, PAFD_TDI_OBJECT_QELT 
     PAFD_FCB FCB2 = NewFileObject->FsContext;
     NTSTATUS Status = SatisfyAccept(NULL, Irp, NewFileObject, Qelt, TRUE);
     
-    ObDereferenceObject(NewFileObject);
     Irp->Tail.Overlay.DriverContext[2] = NULL;
+
+    if (!NT_SUCCESS(Status))
+        goto end;
 
     BYTE *BufferPtr = MmGetSystemAddressForMdlSafe((PMDL)Irp->Tail.Overlay.DriverContext[3], NormalPagePriority);
     if (!BufferPtr)
+    {
+        Status = STATUS_INSUFFICIENT_RESOURCES;
         goto end;
+    }
 
     /* Query TCPIP to find the local address of the socket */
     LONG RequestSize = (FIELD_OFFSET(TDI_ADDRESS_INFO, Address.Address[0].Address) + FCB->LocalAddress->Address[0].AddressLength);
@@ -172,8 +177,13 @@ static NTSTATUS SatisfySuperAccept(PAFD_FCB FCB, PIRP Irp, PAFD_TDI_OBJECT_QELT 
                             FCB2);
 
         if (Status == STATUS_PENDING)
-            Status = STATUS_SUCCESS;
-        return Status;
+        {
+            ObDereferenceObject(NewFileObject);
+            return STATUS_SUCCESS;
+        }
+
+        FCB2->AcceptIrp = NULL;
+        goto end;
     }
     else
     {
@@ -201,6 +211,8 @@ end:
     {
         FCB2->SharedData.State = SOCKET_STATE_CREATED;
     }
+
+    ObDereferenceObject(NewFileObject);
     
     MmUnlockPages((PMDL)Irp->Tail.Overlay.DriverContext[3]);
     IoFreeMdl((PMDL)Irp->Tail.Overlay.DriverContext[3]); 
